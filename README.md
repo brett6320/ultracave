@@ -6,7 +6,7 @@ The rule text is from [JuliusBrussee/caveman](https://github.com/JuliusBrussee/c
 
 ## What gets installed
 
-Exactly one file: `~/.copilot/instructions/caveman.instructions.md`. Nothing else is created, edited or deleted. No hooks, no skills, no npm packages, no network calls, no telemetry.
+Exactly one file: `~/.copilot/instructions/caveman.instructions.md` (Windows: `%USERPROFILE%\.copilot\instructions\caveman.instructions.md`). Nothing else is created, edited or deleted. No hooks, no skills, no npm packages, no network calls, no telemetry.
 
 | Part of the file | Source |
 |---|---|
@@ -14,6 +14,8 @@ Exactly one file: `~/.copilot/instructions/caveman.instructions.md`. Nothing els
 | Base rules (`Respond terse...` to `Floor:`) | [`src/rules/caveman-activate.md`@v5.1.0](https://github.com/JuliusBrussee/caveman/blob/v5.1.0/src/rules/caveman-activate.md) |
 | "ULTRA is the default..." sentence | This repo |
 | `# ultracave` section | [`skills/ultracave/SKILL.md`@v5.1.0](https://github.com/JuliusBrussee/caveman/blob/v5.1.0/skills/ultracave/SKILL.md), its own frontmatter stripped |
+
+Pick your platform: [Linux / macOS](#install-from-zero-linux--macos) or [Windows](#install-from-zero-windows). Both installers do the same thing and share the same safety rules.
 
 ## Install from zero (Linux / macOS)
 
@@ -29,21 +31,79 @@ cd ultracave
 
 Then restart VS Code, open a **new** chat, and ask something simple such as "what does `git rebase` do?". The reply should be fragments, not sentences. You can also run **Chat: Configure Instructions** from the command palette: `Caveman ultra` should be listed.
 
+## Install from zero (Windows)
+
+Assumes nothing caveman-related is set up. Needs Windows 10 or 11 and VS Code with the GitHub Copilot Chat extension and a Copilot licence. Works in the built-in Windows PowerShell 5.1 and in PowerShell 7. Run everything in PowerShell, not in WSL (see the notes below).
+
+**1. Install git, if you do not have it** (skip if `git --version` works). Open a new PowerShell window afterwards so the new `PATH` is picked up.
+
+```powershell
+winget install --id Git.Git -e
+```
+
+No `winget`, or no git wanted: on the GitHub page use **Code > Download ZIP**, extract it, and `cd` into the extracted folder instead of running `git clone`.
+
+**2. Get the repo and check state first** (read-only):
+
+```powershell
+git clone https://github.com/brett6320/ultracave.git
+cd ultracave
+powershell -NoProfile -ExecutionPolicy Bypass -File .\bootstrap.ps1 -Status
+powershell -NoProfile -ExecutionPolicy Bypass -File .\bootstrap.ps1 -DryRun
+```
+
+**3. Install:**
+
+```powershell
+powershell -NoProfile -ExecutionPolicy Bypass -File .\bootstrap.ps1
+```
+
+**4. Verify.** Restart VS Code completely, open a **new** chat, and ask something simple such as "what does `git rebase` do?". The reply should be fragments, not sentences. You can also run **Chat: Configure Instructions** from the command palette: `Caveman ultra` should be listed.
+
+Windows notes:
+
+- `-ExecutionPolicy Bypass` applies to that one PowerShell process only. No system or user execution-policy setting is changed. If you prefer, run `Get-ExecutionPolicy -List` and use your own policy; in a git clone the script is not blocked by `RemoteSigned`. A ZIP download carries the Mark of the Web: run `Unblock-File .\bootstrap.ps1, .\caveman.instructions.md` first, or keep `-ExecutionPolicy Bypass`.
+- The file lands at `%USERPROFILE%\.copilot\instructions\caveman.instructions.md`. With `-VsCode` it lands at `%APPDATA%\Code\User\prompts\caveman.instructions.md` (add `-Insiders` for `Code - Insiders`). Use `-VsCode` if **Configure Instructions** does not list the file from the default location.
+- Use `bootstrap.ps1` on Windows, not `bootstrap.sh`. Running `bootstrap.sh` from Git Bash would write to Git Bash's `$HOME`, which is normally the same `C:\Users\<you>` folder but is not guaranteed. Running it from WSL writes into the WSL home, which the Windows VS Code does not read.
+- The repo ships a `.gitattributes` that keeps `*.sh` and `*.md` at LF line endings, so a clone on Windows stays byte-identical to the repo whatever your `core.autocrlf` is.
+- All PowerShell options mirror the bash ones: `-Status`, `-DryRun`, `-Force`, `-Uninstall`, `-Print`, `-VsCode`, `-Insiders`, `-Dir PATH`. The idempotency table below applies unchanged (use `-Force` where it says `--force`).
+- Uninstall: `powershell -NoProfile -ExecutionPolicy Bypass -File .\bootstrap.ps1 -Uninstall`, then restart VS Code.
+
 ## Idempotency: what reruns do
 
-| State of `~/.copilot/instructions/caveman.instructions.md` | Result |
+| State of `~/.copilot/instructions/caveman.instructions.md` (Windows: `%USERPROFILE%\.copilot\instructions\...`) | Result |
 |---|---|
 | Absent | Created. |
 | Identical to this repo's file | No-op, exit 0. |
 | Created by this script, but outdated (carries the `ultracave-managed` marker) | Backed up to `caveman.instructions.md.bak.<timestamp>`, then replaced. |
-| Exists, not created by this script (no marker) | **Refused**, with a diff. Replace only with `--force`, which backs it up first. |
+| Exists, not created by this script (no marker) | **Refused**, with a diff. Replace only with `--force` (Windows: `-Force`), which backs it up first. |
 | A symlink | Refused. Remove it yourself. |
 
 Other guarantees: writes go to a temp file, then an atomic rename; the result is compared with the source; backups never overwrite each other; `--uninstall` only removes a file that carries the marker. Rerunning is always safe.
 
-If you earlier ran `npx github:VladBullet/caveman-skill -- --only vscode`, the file at this path is that fork's. The script will refuse and show a diff. Review it, then run `./bootstrap.sh --force` (backup kept). The fork also wrote six `caveman*.prompt.md` files in VS Code's user prompts folder. This script does not touch them. To remove them, see the HES-681 thread undo steps, or delete only the files containing `caveman-managed`.
+If you earlier ran `npx github:VladBullet/caveman-skill -- --only vscode`, the file at this path is that fork's. The script will refuse and show a diff. Review it, then run `./bootstrap.sh --force` (Windows: `.\bootstrap.ps1 -Force`). A backup is kept.
 
-## Options
+The fork also wrote six `caveman*.prompt.md` files in VS Code's user prompts folder. This script does not touch them. Remove them yourself, deleting only files that contain the `caveman-managed` marker so a prompt file of your own with the same name survives:
+
+```bash
+# Linux (macOS: D="$HOME/Library/Application Support/Code/User/prompts")
+D="$HOME/.config/Code/User/prompts"
+for f in caveman caveman-commit caveman-review caveman-compress caveman-help caveman-stats; do
+  grep -q 'caveman-managed' "$D/$f.prompt.md" 2>/dev/null && rm -v "$D/$f.prompt.md"
+done
+```
+
+```powershell
+# Windows
+"caveman","caveman-commit","caveman-review","caveman-compress","caveman-help","caveman-stats" | ForEach-Object {
+  $p = "$env:APPDATA\Code\User\prompts\$_.prompt.md"
+  if ((Test-Path $p) -and (Select-String -Path $p -Pattern 'caveman-managed' -Quiet)) { Remove-Item $p -Verbose }
+}
+```
+
+Do not run the fork's own `--uninstall`: it also edits Claude, Gemini and other tools' config.
+
+## Options (Linux / macOS)
 
 ```
 ./bootstrap.sh [--vscode] [--insiders] [--dir PATH] [--dry-run] [--force] [--uninstall] [--status] [--print]
@@ -53,20 +113,7 @@ If you earlier ran `npx github:VladBullet/caveman-skill -- --only vscode`, the f
 - `--insiders`: with `--vscode`, use `Code - Insiders`.
 - `--uninstall`, then restart VS Code, removes it.
 
-## Windows (PowerShell)
-
-Untested. It does the same single copy and refuses to overwrite a file it did not create.
-
-```powershell
-git clone https://github.com/brett6320/ultracave.git
-cd ultracave
-$dir = "$HOME\.copilot\instructions"; $dst = "$dir\caveman.instructions.md"
-New-Item -ItemType Directory -Force $dir | Out-Null
-if (-not (Test-Path $dst)) { Copy-Item .\caveman.instructions.md $dst; "installed" }
-elseif ((Get-FileHash $dst).Hash -eq (Get-FileHash .\caveman.instructions.md).Hash) { "already up to date" }
-elseif (Select-String -Path $dst -Pattern 'ultracave-managed' -Quiet) { Copy-Item $dst "$dst.bak.$(Get-Date -f yyyyMMdd-HHmmss)"; Copy-Item .\caveman.instructions.md $dst -Force; "updated, backup kept" }
-else { "REFUSING: $dst exists and was not created by this repo. Inspect it first." }
-```
+Windows options are listed in the Windows section above.
 
 ## Manual install (no clone)
 
@@ -178,4 +225,6 @@ Rule text is pinned to `v5.1.0` on purpose. To move: review the upstream diff be
 
 - Not yet loaded in a real VS Code instance. Whether VS Code Copilot Chat loads `~/.copilot/instructions/*.instructions.md` is taken from third-party docs and the earlier fork's code comments. If it does not, use `--vscode`.
 - `applyTo: '**'` semantics have changed between VS Code releases. If replies stay verbose, try Agent or Ask mode with a workspace open.
-- `bootstrap.sh` tested on Linux with a throwaway `HOME`: install, rerun, outdated update, foreign refusal, `--force`, `--uninstall`, `--dry-run`. macOS and the PowerShell snippet are untested.
+- `bootstrap.sh` tested on Linux with a throwaway `HOME`: install, rerun, outdated update, foreign refusal, `--force`, `--uninstall`, `--dry-run`. macOS is untested.
+- `bootstrap.ps1` tested with PowerShell 7 on Linux with a throwaway `HOME`: the same scenarios plus symlink refusal, `-VsCode`, `-Insiders`, `-Dir` with a space, `-Print`. It has not been run on real Windows or on Windows PowerShell 5.1, so the `%USERPROFILE%` and `%APPDATA%` path handling and the execution-policy notes are unverified.
+- VS Code running remotely (WSL, SSH, dev container) is untested. Install on the machine that runs the VS Code window, and check **Configure Instructions**.
